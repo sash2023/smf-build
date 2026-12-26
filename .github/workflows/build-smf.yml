@@ -49,19 +49,22 @@ jobs:
           git diff --check
           git diff -- internal/sbi/consumer/nrf_service.go
 
-      - name: Build SMF for Linux amd64
+      - name: Build and verify patched SMF for Linux amd64
         run: |
           cd smf-src
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath \
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -buildvcs=true -trimpath \
             -ldflags '-X github.com/free5gc/util/version.VERSION=v1.4.7 -X github.com/free5gc/util/version.COMMIT_HASH=82eee3d' \
             -o ../smf-v1.4.7 ./cmd
           cd ..
-          go version -m smf-v1.4.7
-          tar -czf smf-v1.4.7-linux-amd64.tar.gz smf-v1.4.7
 
-      - name: Upload binary
+          go version -m smf-v1.4.7 | tee smf-build-info.txt
+          grep -F 'vcs.revision=82eee3d47e966363d1bc2ca52ec62eb6cb516690' smf-build-info.txt
+          grep -F 'vcs.modified=true' smf-build-info.txt
+          tar -czf smf-v1.4.7-ocnrf-linux-amd64.tar.gz smf-v1.4.7
+
+      - name: Upload patched binary
         uses: actions/upload-artifact@v4
         with:
-          name: smf-v1.4.7-linux-amd64
-          path: smf-v1.4.7-linux-amd64.tar.gz
+          name: smf-v1.4.7-ocnrf-linux-amd64
+          path: smf-v1.4.7-ocnrf-linux-amd64.tar.gz
           if-no-files-found: error
