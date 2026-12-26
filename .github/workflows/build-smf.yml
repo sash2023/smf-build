@@ -8,31 +8,31 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
+      - name: Fetch SMF v1.4.7
+        run: |
+          git clone --branch v1.4.7 --depth 1 https://github.com/free5gc/smf.git smf-src
+          test "$(git -C smf-src rev-parse HEAD)" = 82eee3d47e966363d1bc2ca52ec62eb6cb516690
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.2'
+          go-version-file: smf-src/go.mod
           cache: false
 
-      - name: Build SMF v1.4.5 for Linux amd64
+      - name: Build SMF for Linux amd64
         run: |
-          git clone --branch v1.4.5 --depth 1 https://github.com/free5gc/smf.git smf-src
           cd smf-src
-          test "$(git rev-parse HEAD)" = 796a2de8cfedc208e6b709da9e8fe5a93026434e
-
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly -trimpath \
-            -ldflags '-X github.com/free5gc/util/version.VERSION=v1.4.5 -X github.com/free5gc/util/version.COMMIT_HASH=796a2de' \
-            -o ../smf-v1.4.5 ./cmd
-
+            -ldflags '-X github.com/free5gc/util/version.VERSION=v1.4.7 -X github.com/free5gc/util/version.COMMIT_HASH=82eee3d' \
+            -o ../smf-v1.4.7 ./cmd
           cd ..
-          go version -m smf-v1.4.5
-          tar -czf smf-v1.4.5-linux-amd64.tar.gz smf-v1.4.5
+          go version -m smf-v1.4.7
+          tar -czf smf-v1.4.7-linux-amd64.tar.gz smf-v1.4.7
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: smf-v1.4.5-linux-amd64
-          path: smf-v1.4.5-linux-amd64.tar.gz
+          name: smf-v1.4.7-linux-amd64
+          path: smf-v1.4.7-linux-amd64.tar.gz
           if-no-files-found: error
