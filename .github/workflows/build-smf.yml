@@ -20,6 +20,35 @@ jobs:
           go-version-file: smf-src/go.mod
           cache: false
 
+      - name: Apply Oracle NRF registration compatibility patch
+        working-directory: smf-src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("internal/sbi/consumer/nrf_service.go")
+          source = path.read_text()
+          marker = "\t\tnfService.AllowedNfTypes = allowed\n"
+
+          if source.count(marker) != 1:
+              raise SystemExit("Expected exactly one NRF allowlist assignment")
+
+          patch = """\
+          \t\tif string(nfService.ServiceName) == "nsmf-event-exposure" {
+          \t\t\tfor i, nfType := range allowed {
+          \t\t\t\tif nfType == models.Nrf_NFMgmt_NFType_DCCF {
+          \t\t\t\t\tallowed = append(allowed[:i], allowed[i+1:]...)
+          \t\t\t\t\tbreak
+          \t\t\t\t}
+          \t\t\t}
+          \t\t}
+          """
+          path.write_text(source.replace(marker, patch + marker, 1))
+          PY
+          gofmt -w internal/sbi/consumer/nrf_service.go
+          git diff --check
+          git diff -- internal/sbi/consumer/nrf_service.go
+
       - name: Build SMF for Linux amd64
         run: |
           cd smf-src
