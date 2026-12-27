@@ -1,0 +1,53 @@
+name: Build AUSF and UDM heartbeat fixes
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nf: ausf
+            revision: f10eda6be688dd8879b7516932cbc513be23febe
+          - nf: udm
+            revision: 22fd767b4f2cc9ac09abebb7a0644fd354b164b7
+
+    env:
+      NF: ${{ matrix.nf }}
+      UPSTREAM_COMMIT: ${{ matrix.revision }}
+
+    steps:
+      - name: Fetch pinned upstream source
+        run: |
+          git init src
+          git -C src remote add origin "https://github.com/free5gc/${NF}.git"
+          git -C src fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C src checkout --detach FETCH_HEAD
+          test "$(git -C src rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache: false
+
+      - name: Build and verify Linux amd64 binary
+        working-directory: src
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -mod=readonly -buildvcs=true -trimpath -o "../${NF}-heartbeat" ./cmd
+          cd ..
+          go version -m "${NF}-heartbeat" | grep -F "vcs.revision=$UPSTREAM_COMMIT"
+          tar -czf "${NF}-heartbeat-linux-amd64.tar.gz" "${NF}-heartbeat"
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nf }}-heartbeat-linux-amd64
+          path: ${{ matrix.nf }}-heartbeat-linux-amd64.tar.gz
+          if-no-files-found: error
