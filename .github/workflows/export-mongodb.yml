@@ -1,0 +1,30 @@
+name: Export MongoDB recovery image
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export exact Bitnami MongoDB for Linux amd64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          tag=7.0.9-debian-12-r4
+          source="docker://docker.io/bitnamilegacy/mongodb:$tag"
+          if ! skopeo inspect "$source" >/dev/null; then
+            source="docker://docker.io/bitnami/mongodb:$tag"
+          fi
+          skopeo --override-os linux --override-arch amd64 copy \
+            "$source" "oci-archive:mongodb-$tag-amd64.tar:mongodb"
+
+      - name: Upload image archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: mongodb-7.0.9-amd64
+          path: mongodb-7.0.9-debian-12-r4-amd64.tar
+          compression-level: 0
+          if-no-files-found: error
